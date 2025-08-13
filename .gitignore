@@ -8,5 +8,5 @@ node_modules/
 .DS_Store
 cobro-facil-api/
 cobro-facil-mobile/
-al-toque-app-*/
+al-toque-*/
 db/
