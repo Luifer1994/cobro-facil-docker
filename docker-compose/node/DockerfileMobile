@@ -23,4 +23,4 @@ RUN chmod +x /var/www/cobro-facil-mobile/node/*.sh
 EXPOSE 8100
 
 # Comando por defecto
-CMD ["/var/www/cobro-facil-mobile/node/run.sh"]
+CMD ["/var/www/cobro-facil-mobile/node/runMobile.sh"]

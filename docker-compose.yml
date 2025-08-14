@@ -65,17 +65,17 @@ services:
         aliases:
           - ${APP_NAME}_nginx
 
-  # IONIC APP
-  app:
-    container_name: ${APP_NAME}_app
+  # IONIC APP MOBILE
+  mobile:
+    container_name: ${APP_NAME}_mobile
     build:
       context: docker-compose/node  # Crear esta carpeta
-      dockerfile: Dockerfile
+      dockerfile: DockerfileMobile
     restart: on-failure
     ports:
       - "${IONIC_PORT}:8100"
     volumes:
-      - ./${DIR_APP}:/app  # Monta el código como volumen
+      - ./${DIR_APP_MOBILE}:/app  # Monta el código como volumen
     environment:
       - NODE_ENV=development
       - CHOKIDAR_USEPOLLING=true  # Para hot reload en Docker
@@ -83,9 +83,30 @@ services:
       net:
         ipv4_address: 190.21.2.3
         aliases:
-          - ${APP_NAME}_app
+          - ${APP_NAME}_mobile
     stdin_open: true
     tty: true
+
+  # VUE APP WEB
+  app:
+    container_name: ${APP_NAME}_app
+    user: "1000:1000"  # Añade esta línea para evitar problemas de permisos
+    build:
+      context: docker-compose/node
+      dockerfile: DockerfileApp
+    image: node:22-alpine
+    restart: on-failure
+    working_dir: /var/www/html/app
+    ports:
+      - 3001:3001
+    volumes:
+      - ./${DIR_APP}/:/var/www/html/app
+    tty: true
+    networks:
+      net:
+        ipv4_address: 190.21.2.4
+        aliases:
+          - ${APP_NAME}_app
 
 networks:
   net:
@@ -93,3 +114,4 @@ networks:
     ipam:
       config:
         - subnet: ${NET_IP}
+

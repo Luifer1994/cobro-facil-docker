@@ -38,7 +38,7 @@ RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 # Copiar scripts del proyecto
-COPY scripts /var/www/cobro-facil-api/php
+COPY scripts /var/www/new-cobro-facil-api/php
 
 # Configurar Supervisor con directorios y permisos adecuados
 RUN mkdir -p /var/www/html/storage/logs/supervisor \
@@ -56,14 +56,14 @@ COPY supervisor /etc/supervisor/conf.d
 RUN echo "[supervisord]\nlogfile=/var/www/html/storage/logs/supervisor/supervisord.log\nlogfile_maxbytes=50MB\nlogfile_backups=10\nloglevel=info\npidfile=/var/www/html/supervisord.pid\nnodaemon=false\n" > /etc/supervisor/supervisord.conf
 
 # Eliminar caracteres \r si vienen de Windows
-RUN sed -i 's/\r$//' /var/www/cobro-facil-api/php/*.sh
+RUN sed -i 's/\r$//' /var/www/new-cobro-facil-api/php/*.sh
 
 # Otorgar permisos de ejecución a los scripts
-RUN chmod +x /var/www/cobro-facil-api/php/*.sh
+RUN chmod +x /var/www/new-cobro-facil-api/php/*.sh
 
 # Configurar límites de subida
 RUN echo "upload_max_filesize = 100M" >> /usr/local/etc/php/php.ini && \
     echo "post_max_size = 100M" >> /usr/local/etc/php/php.ini
 
 # Comando por defecto
-CMD ["/var/www/cobro-facil-api/php/run.sh"]
+CMD ["/var/www/new-cobro-facil-api/php/run.sh"]
