@@ -37,6 +37,32 @@ services:
         aliases:
           - ${APP_NAME}_api
 
+  reverb:
+    container_name: ${APP_NAME}_reverb
+    build:
+      context: docker-compose/php
+      dockerfile: Dockerfile
+    restart: on-failure
+    working_dir: /var/www/html
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: ${APP_NAME}_db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ${DIR_API}:/var/www/html
+    ports:
+      - "${REVERB_PORT:-8011}:8080"
+    depends_on:
+      - db
+    networks:
+      net:
+        aliases:
+          - ${APP_NAME}_reverb
+
   nginx:
     container_name: ${APP_NAME}_nginx
     image: nginx:stable-alpine
