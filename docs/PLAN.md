@@ -6,6 +6,7 @@ Orden acordado. Cada bloque cumple las reglas de `ARQUITECTURA_BACKEND.md` y `AR
 |---|---|---|
 | A | Permisos al día: `auth/me` + `useSessionSync` + Reverb | Hecho |
 | B | Permisos por contexto (registrar cliente desde el crédito) | Hecho |
+| — | Cargos al prestar (seguro, papelería) y entrega en varios medios | Hecho |
 | 5 | Cobros: cuota, abono, "no pagó", ruta del día | Siguiente |
 | C | Ficha completa del cliente con calificación | Pendiente |
 | D | Detalle de ruta y cifras en el listado | Pendiente |
@@ -21,7 +22,7 @@ Orden acordado. Cada bloque cumple las reglas de `ARQUITECTURA_BACKEND.md` y `AR
 ## D. Rutas
 
 - Listado: capital invertido (en la calle), clientes activos, recaudo, vencido y uso de topes.
-- Detalle (`routes-show`): cobradores, cartera por estado, invertido frente a recuperado y utilidad, recaudo del día y la semana, clientes y créditos por aprobar. Caja y base con la fase 6.
+- Detalle (`routes-show`): cobradores, cartera por estado, invertido frente a recuperado y utilidad, cargos cobrados (`charges_by_name`), recaudo del día y la semana, clientes y créditos por aprobar. Caja y base con la fase 6.
 - Quien trabaja en una ruta sin el módulo Rutas ve "Mi ruta" en su inicio.
 
 ## E. Sin conexión
