@@ -19,6 +19,7 @@ grep -q '^JWT_SECRET=.\+' .env || php artisan jwt:secret --force --ansi
 # Postgres del compose a veces arranca un segundo después que PHP.
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   if php artisan migrate --force --ansi; then
+    php artisan tenants:migrate --force --ansi
     php artisan db:seed --force --ansi
     break
   fi
