@@ -1,19 +1,23 @@
 # Cobro Fácil
 
-Tres repos. Arrancan del [esqueleto](https://github.com/Luifer1994/skeleton-docker), con la misma arquitectura de Blyfast:
+Cuatro repos. Arrancan del [esqueleto](https://github.com/Luifer1994/skeleton-docker), con la misma arquitectura de Blyfast:
 
 - [cobro-facil-api](https://github.com/Luifer1994/cobro-facil-api): Laravel y PostgreSQL, una base por negocio, JWT y permisos.
 - [cobro-facil-app](https://github.com/Luifer1994/cobro-facil-app): Vue 3, PrimeVue, TanStack Query, Zod y Capacitor.
-- Este repo levanta Postgres, la API y la app.
+- [cobro-facil-landing](https://github.com/Luifer1994/cobro-facil-landing): la página pública, en Astro.
+- Este repo levanta Postgres, la API, la app y la landing.
+
+Todo es solo en español y en tema claro por defecto.
 
 ## Arranque
 
-Los tres repos van uno al lado del otro; el compose monta la API y la app desde `../` (`DIR_API` y `DIR_APP` en `.env`).
+Los repos van uno al lado del otro; el compose los monta desde `../` (`DIR_API`, `DIR_APP` y `DIR_LANDING` en `.env`).
 
 ```bash
 mkdir COBRO-FACIL && cd COBRO-FACIL
 git clone https://github.com/Luifer1994/cobro-facil-api.git
 git clone https://github.com/Luifer1994/cobro-facil-app.git
+git clone https://github.com/Luifer1994/cobro-facil-landing.git
 git clone https://github.com/Luifer1994/cobro-facil-docker.git
 cd cobro-facil-docker
 cp .env.example .env
@@ -22,6 +26,7 @@ docker compose up -d --build
 
 - API: http://localhost:8010
 - App: http://localhost:3012
+- Landing: http://localhost:4012
 
 Los puertos son distintos a los del esqueleto (8000 y 3002) para que puedan correr a la vez. Se cambian en `.env`.
 
@@ -29,10 +34,10 @@ El primer arranque migra y siembra dos accesos (contraseña `password`):
 
 | Correo | Dónde entra |
 |---|---|
+| `admin@cobrofacil.test` | Panel de la plataforma (tú, el dueño): registra y suspende negocios |
 | `demo@cobrofacil.test` | Negocio Demo, con usuarios y roles |
-| `admin@cobrofacil.test` | Panel central, sin negocio |
 
-No hay registro público. Otro negocio: `php artisan tenant:create "Nombre" correo@dominio.com clave`.
+No hay registro público. Cada negocio lo registra el dueño de la plataforma en "Negocios": se crea su base de datos y el acceso de su administrador. También se puede por consola: `docker exec cobro_facil_api php artisan tenant:create "Nombre" correo@dominio.com clave`.
 
 ## Qué trae
 

@@ -53,6 +53,8 @@ services:
   app:
     container_name: ${APP_NAME}_app
     image: node:24-alpine
+    # Entrypoint oficial explícito: otra imagen local con la misma etiqueta no puede cambiar el usuario ni los permisos.
+    entrypoint: ["docker-entrypoint.sh"]
     working_dir: /var/www/html/app
     ports:
       - "${APP_PORT}:3002"
@@ -68,9 +70,26 @@ services:
     networks:
       net:
 
+  landing:
+    container_name: ${APP_NAME}_landing
+    image: node:24-alpine
+    entrypoint: ["docker-entrypoint.sh"]
+    working_dir: /var/www/html/landing
+    ports:
+      - "${LANDING_PORT}:4012"
+    volumes:
+      - ${DIR_LANDING}:/var/www/html/landing
+      - landing_node_modules:/var/www/html/landing/node_modules
+    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 4012"
+    environment:
+      PUBLIC_APP_URL: http://localhost:${APP_PORT}
+    networks:
+      net:
+
 networks:
   net:
     driver: bridge
 
 volumes:
   app_node_modules:
+  landing_node_modules:
