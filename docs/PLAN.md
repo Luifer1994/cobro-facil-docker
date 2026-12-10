@@ -7,8 +7,8 @@ Orden acordado. Cada bloque cumple las reglas de `ARQUITECTURA_BACKEND.md` y `AR
 | A | Permisos al día: `auth/me` + `useSessionSync` + Reverb | Hecho |
 | B | Permisos por contexto (registrar cliente desde el crédito) | Hecho |
 | — | Cargos al prestar (seguro, papelería) y entrega en varios medios | Hecho |
-| 5 | Cobros: cuota, abono, "no pagó", ruta del día | Siguiente |
-| C | Ficha completa del cliente con calificación | Pendiente |
+| 5 | Cobros: cuota, abono, "no pagó", ruta del día | Hecho |
+| C | Ficha completa del cliente con calificación | Siguiente |
 | D | Detalle de ruta y cifras en el listado | Pendiente |
 | E | Sin conexión con sincronización automática | Pendiente |
 | F | Notificaciones push con la app cerrada (Firebase) | Pendiente |
