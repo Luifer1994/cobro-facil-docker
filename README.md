@@ -37,7 +37,7 @@ El primer arranque migra y siembra dos accesos (contraseña `password`):
 | `admin@cobrofacil.test` | Panel de la plataforma (tú, el dueño): registra y suspende negocios |
 | `demo@cobrofacil.test` | Negocio Demo, con usuarios y roles |
 
-No hay registro público. Cada negocio lo registra el dueño de la plataforma en "Negocios": se crea su base de datos y el acceso de su administrador. También se puede por consola: `docker exec cobro_facil_api php artisan tenant:create "Nombre" correo@dominio.com clave`.
+No hay registro público. Cada negocio lo registra el dueño de la plataforma en "Negocios" con su nombre, documento (NIT, CC o CE), celular y correo; ese correo es también el acceso de su administrador. Se crea su base de datos y ese acceso. También se puede por consola: `docker exec cobro_facil_api php artisan tenant:create "Nombre" correo@dominio.com clave`.
 
 ## Qué trae
 
