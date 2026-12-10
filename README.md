@@ -8,11 +8,14 @@ Tres repos. Arrancan del [esqueleto](https://github.com/Luifer1994/skeleton-dock
 
 ## Arranque
 
+Los tres repos van uno al lado del otro; el compose monta la API y la app desde `../` (`DIR_API` y `DIR_APP` en `.env`).
+
 ```bash
-git clone https://github.com/Luifer1994/cobro-facil-docker.git
-cd cobro-facil-docker
+mkdir COBRO-FACIL && cd COBRO-FACIL
 git clone https://github.com/Luifer1994/cobro-facil-api.git
 git clone https://github.com/Luifer1994/cobro-facil-app.git
+git clone https://github.com/Luifer1994/cobro-facil-docker.git
+cd cobro-facil-docker
 cp .env.example .env
 docker compose up -d --build
 ```

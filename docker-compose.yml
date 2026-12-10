@@ -29,7 +29,7 @@ services:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
     volumes:
-      - ./${DIR_API}:/var/www/html
+      - ${DIR_API}:/var/www/html
     depends_on:
       - db
     networks:
@@ -43,7 +43,7 @@ services:
     ports:
       - "${HTTP_PORT}:80"
     volumes:
-      - ./${DIR_API}:/var/www/html
+      - ${DIR_API}:/var/www/html
       - ./docker-compose/nginx/conf.d:/etc/nginx/conf.d/
     depends_on:
       - api
@@ -52,12 +52,12 @@ services:
 
   app:
     container_name: ${APP_NAME}_app
-    image: node:22-alpine
+    image: node:24-alpine
     working_dir: /var/www/html/app
     ports:
       - "${APP_PORT}:3002"
     volumes:
-      - ./${DIR_APP}:/var/www/html/app
+      - ${DIR_APP}:/var/www/html/app
       # node_modules del Mac no sirven dentro de Alpine (rolldown nativo).
       - app_node_modules:/var/www/html/app/node_modules
     command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 3002"
