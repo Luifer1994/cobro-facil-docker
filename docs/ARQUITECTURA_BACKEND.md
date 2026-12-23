@@ -91,6 +91,26 @@ Toda consulta Eloquent vive aquí. `BaseRepository` ya trae `find`, `findOrFail`
 
 Listados: `getAll(int $limit, ?string $search)` con `when($search, …)`. Tope de página: 50, en `BasePaginateRequest`.
 
+### Bloquear y volver a revisar
+
+Lo que cambia plata o un estado (cobrar, anular, prestar, renovar, aprobar, rechazar, recargar o liquidar) puede llegar dos veces a la vez: doble toque, dos personas o el celular que reenvía. El service revisa primero para dar un buen mensaje, y el repository **vuelve a revisar dentro de la transacción con la fila bloqueada** (`lockForUpdate`):
+
+- Si algo cambió mientras tanto lanza `DomainException` con el mensaje para la persona; el service lo devuelve con 409 o 422.
+- Si el mismo id ya entró, devuelve ese registro: reenviar no duplica.
+- El orden siempre es cliente → crédito → cuotas. Con otro orden dos solicitudes se pueden quedar esperando entre sí.
+- La caja se trabaja con `CashSessionRepository::whileOpen()`.
+
+Se prueba en `tests/Postgres` (SQLite no tiene estos bloqueos). Corren en GitHub; en local:
+
+```bash
+docker exec cobro_facil_db createdb -U root cobro_facil_api_test   # una sola vez
+docker exec -e PG_TEST_DATABASE=cobro_facil_api_test cobro_facil_api php artisan test
+```
+
+### Errores
+
+En `Result::failure`, `error` es lo que ve la persona y `message` el detalle técnico. En un error inesperado (400 o 5xx) el detalle queda en el registro del servidor y no sale en producción.
+
 ## 5. FormRequest
 
 Cada entrada tiene su request y extiende `BaseFormRequest` (o `BasePaginateRequest` en listados). El 422 sale con el mismo sobre del API.
@@ -131,7 +151,7 @@ Toda ruta fuera de `auth/` lleva `auth:api` y `permission:{permiso}`. El string 
 
 ### Festivos
 
-- Vienen de la API pública Nager.Date (`App\Support\NagerHolidayClient`) y se guardan en la tabla central `holidays`. `php artisan holidays:sync [años…]` trae el año actual y los dos siguientes; el scheduler lo corre el día 1 de cada mes, así que en producción tiene que correr `schedule:run` (cron) o `schedule:work`.
+- Vienen de la API pública Nager.Date (`App\Support\NagerHolidayClient`) y se guardan en la tabla central `holidays`. `php artisan holidays:sync [años…]` trae el año actual y los tres siguientes (los que mira un crédito); el scheduler lo corre cada domingo, así que en producción tiene que correr `schedule:run` (cron) o `schedule:work`.
 - `GET holidays/{año}` devuelve `[{ date, name }]`. Si el año no está guardado lo trae en ese momento.
 
 ### Créditos
