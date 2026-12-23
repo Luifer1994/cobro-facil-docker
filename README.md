@@ -49,3 +49,36 @@ Reglas, las mismas de Blyfast: [docs/ARQUITECTURA_BACKEND.md](docs/ARQUITECTURA_
 
 - App: `npm run lint:arch`. El dev server muestra el error en pantalla y el build falla.
 - API: `docker exec cobro_facil_api php vendor/bin/phpunit --testsuite=Architecture`.
+
+## Producción (VPS Hostinger + Cloudflare)
+
+| Dominio | Qué | Contenedor (127.0.0.1) |
+|---|---|---|
+| `cobrofacil.co` | Página pública (cobro-facil-landing) | `landing` → 8087 |
+| `app.cobrofacil.co` | App web (cobro-facil-app) | `app` → 8085 |
+| `api.cobrofacil.co` | API + tiempo real `/app` (cobro-facil-api) | `api-nginx` → 8086 |
+
+El VPS es compartido (Vive Plato usa 8081-8082, Voy Pa Esa 8083-8084): su Nginx es el único que escucha 80/443, con
+el certificado de origen de Cloudflare (15 años) y Cloudflare en modo **Full (strict)**.
+
+**Cómo llega un cambio:** push a `main` en api, app o landing → GitHub Actions prueba, construye la imagen, la publica en
+`ghcr.io` y por SSH hace `pull` + `up` en `/var/www/cobrofacil` (el API además migra la base central y la de cada negocio,
+sincroniza permisos y el usuario root). Un push a este repo vuelve a levantar todo con el compose nuevo.
+
+**Una sola vez en el VPS:**
+
+```bash
+git clone https://github.com/Luifer1994/cobro-facil-docker.git /var/www/cobrofacil
+cd /var/www/cobrofacil && cp .env.prod.example .env && chmod 600 .env   # llenar secretos
+mkdir -p secrets && chmod 700 secrets                                    # secrets/firebase.json (push)
+# Certificado: /etc/nginx/ssl/cobrofacil/cloudflare-origin.{pem,key} (la llave se genera en el VPS)
+cp prod/host-nginx/cobrofacil.conf /etc/nginx/sites-available/cobrofacil
+ln -s /etc/nginx/sites-available/cobrofacil /etc/nginx/sites-enabled/cobrofacil
+nginx -t && systemctl reload nginx
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml exec -T api php artisan migrate --force
+docker compose -f docker-compose.prod.yml exec -T api php artisan db:seed --force   # acceso central y root
+```
+
+**GitHub (en api, app, landing y este repo):** secretos `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (y `GHCR_TOKEN` opcional) y
+variable `ENABLE_VPS_DEPLOY=true`. En cobro-facil-app además la variable `REVERB_APP_KEY` (la misma del `.env` del VPS).

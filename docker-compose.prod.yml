@@ -1,0 +1,141 @@
+# Producción en el VPS (/var/www/cobrofacil). Las imágenes las construyen los repos api, app y landing con GitHub
+# Actions y las publican en ghcr.io; aquí solo se hace `pull` + `up`. Ver README → Producción.
+#
+#   cp .env.prod.example .env   (y llenar los secretos)
+#
+# El Nginx del VPS (compartido con otros proyectos) es el único que escucha 80/443; estos contenedores solo publican
+# en 127.0.0.1 (puertos en .env: LANDING_PORT, APP_PORT, API_PORT).
+
+name: cobrofacil_prod
+
+x-api-env: &api-env
+  APP_ENV: production
+  APP_DEBUG: "false"
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: "5432"
+  REDIS_CLIENT: predis
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  CACHE_STORE: redis
+  QUEUE_CONNECTION: redis
+  BROADCAST_CONNECTION: reverb
+  # Laravel le avisa al tiempo real por la red interna.
+  REVERB_HOST: reverb
+  REVERB_PORT: "8080"
+  REVERB_SCHEME: http
+  REVERB_SERVER_HOST: 0.0.0.0
+  REVERB_SERVER_PORT: "8080"
+  # La cuenta de servicio de Firebase (push) se monta desde ./secrets (nunca en git).
+  FIREBASE_CREDENTIALS: /run/secrets-cobrofacil/firebase.json
+
+x-api: &api
+  image: ${API_IMAGE:?}:${API_TAG:-latest}
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    <<: *api-env
+  volumes:
+    - ./secrets:/run/secrets-cobrofacil:ro
+    - api_storage:/var/www/html/storage/app
+  networks:
+    - internal
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-cobrofacil}
+      POSTGRES_USER: ${DB_USERNAME:-cobrofacil}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Pon DB_PASSWORD en .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-cobrofacil} -d ${DB_DATABASE:-cobrofacil}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  api:
+    <<: *api
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Avisos push y demás trabajos en cola. `--max-time` lo reinicia cada hora para soltar memoria.
+  worker:
+    <<: *api
+    command: php artisan queue:work --sleep=1 --tries=3 --timeout=90 --max-time=3600
+    depends_on:
+      api:
+        condition: service_started
+
+  # Tareas programadas: puntaje de clientes (madrugada), festivos (mensual).
+  scheduler:
+    <<: *api
+    command: php artisan schedule:work
+    depends_on:
+      api:
+        condition: service_started
+
+  # Tiempo real (WebSockets). No publica puerto: api-nginx le reenvía /app.
+  reverb:
+    <<: *api
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    depends_on:
+      api:
+        condition: service_started
+
+  api-nginx:
+    image: ${API_NGINX_IMAGE:?}:${API_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${API_PORT:-8086}:80"
+    depends_on:
+      - api
+      - reverb
+    networks:
+      - internal
+
+  app:
+    image: ${APP_IMAGE:?}:${APP_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8085}:80"
+    networks:
+      - internal
+
+  landing:
+    image: ${LANDING_IMAGE:?}:${LANDING_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${LANDING_PORT:-8087}:80"
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  api_storage:

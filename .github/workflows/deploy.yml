@@ -1,0 +1,43 @@
+# Cuando cambia este repo (compose, Nginx), el VPS lo baja y vuelve a levantar todo con las imágenes publicadas.
+# Secretos: VPS_HOST, VPS_USER, VPS_SSH_KEY (y GHCR_TOKEN opcional). Variable: ENABLE_VPS_DEPLOY = true.
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: ${{ vars.ENABLE_VPS_DEPLOY == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Arrancar en el VPS
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -e
+            exec 9>/var/lock/cobrofacil-deploy.lock
+            flock -w 600 9
+            cd /var/www/cobrofacil
+            git fetch origin main
+            git reset --hard origin/main
+            if [ -n "${{ secrets.GHCR_TOKEN }}" ]; then
+              echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            fi
+            compose="docker compose -f docker-compose.prod.yml"
+            $compose pull
+            $compose up -d --remove-orphans
+            $compose exec -T api php artisan migrate --force
+            $compose exec -T api php artisan tenants:migrate --force
+            $compose exec -T api php artisan tenants:refresh
+            $compose exec -T api php artisan optimize:clear
+            $compose exec -T api php artisan optimize
+            docker image prune -f
