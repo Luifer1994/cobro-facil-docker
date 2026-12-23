@@ -100,6 +100,12 @@ services:
   reverb:
     <<: *api
     command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8080) ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       api:
         condition: service_started
@@ -109,6 +115,13 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${API_PORT:-8086}:80"
+    # /up de Laravel: prueba nginx → php-fpm → la app completa.
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       - api
       - reverb
@@ -120,6 +133,11 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${APP_PORT:-8085}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks:
       - internal
 
@@ -128,6 +146,53 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${LANDING_PORT:-8087}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - internal
+
+  # Copia diaria de TODAS las bases (la central y la de cada negocio) en ./backups, a las 3 a. m. de Colombia (08:00 UTC),
+  # y una al arrancar si hoy no hay. Guarda BACKUP_KEEP_DAYS días; una copia a medias (.part) se limpia al día siguiente.
+  # Restaurar: gunzip -c backups/<archivo> | docker compose -f docker-compose.prod.yml exec -T db psql -U <DB_USERNAME> postgres
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${DB_USERNAME:-cobrofacil}
+      PGPASSWORD: ${DB_PASSWORD:?}
+      PGDATABASE: ${DB_DATABASE:-cobrofacil}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        dump() {
+          file=/backups/cobrofacil-$$(date -u +%Y-%m-%d_%H%M).sql.gz
+          if pg_dumpall --clean --if-exists | gzip -9 > "$$file.part"; then
+            mv "$$file.part" "$$file" && echo "copia lista: $$file ($$(du -h "$$file" | cut -f1))"
+          else
+            echo "la copia falló"
+          fi
+          find /backups -name 'cobrofacil-*.sql.gz' -mtime +$$KEEP_DAYS -delete
+          find /backups -name '*.part' -mtime +0 -delete
+        }
+        until pg_isready -q; do sleep 5; done
+        ls /backups/cobrofacil-$$(date -u +%Y-%m-%d)_*.sql.gz >/dev/null 2>&1 || dump
+        while true; do
+          now=$$(date -u +%s)
+          next=$$(date -u -d "$$(date -u +%Y-%m-%d) 08:00:00" +%s)
+          [ "$$next" -le "$$now" ] && next=$$((next + 86400))
+          sleep $$((next - now))
+          dump
+        done
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       - internal
 
