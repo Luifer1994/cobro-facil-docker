@@ -159,6 +159,13 @@ Toda ruta fuera de `auth/` lleva `auth:api` y `permission:{permiso}`. El string 
 - El país y la moneda solo cambian mientras el negocio no tenga clientes, cajas ni gastos (`UpdateTenantService`).
 - Una app de antes de los países no entra a un negocio de otro país: `LoginService` responde 426 si no llega `supports_countries`.
 
+### Precio en cada país
+
+- El precio de Cobro Fácil está en `config/pricing.php` (80.000 COP al mes) y tiene que ser el mismo de `src/site.js` de la página: si no coinciden, el build de la página falla.
+- El cambio de monedas viene de la API pública currency-api (`App\Support\ExchangeRateClient`): gratis, sin llave, de dominio público y con dos servidores. Se guarda en la tabla central `exchange_rates`, una fila por moneda. `php artisan prices:sync` corre dos veces al día (04:00 y 16:00 UTC) y en cada despliegue.
+- Si la API falla o una moneda no viene, queda el último cambio bueno. Un cambio que se mueve más de `max_jump` veces no entra, salvo que el guardado ya tenga más de `trust_days` días.
+- `GET /api/public/prices` es público (tope por IP y caché de una hora): `{ base, updated_at, countries: { PE: { amount, currency } } }`, con `amount` en la unidad más pequeña de la moneda. Es un aproximado para mostrar, no para cobrar.
+
 ### Festivos
 
 - Vienen de la API pública Nager.Date (`App\Support\NagerHolidayClient`) y se guardan por país en la tabla central `holidays`. Lo que esa API trae mal o incompleto en Bolivia, Brasil, Costa Rica, Ecuador, Guatemala, Honduras, Uruguay y Venezuela lo corrige `App\Support\HolidayFixes`. `php artisan holidays:sync [años…] [--country=PE] [--missing]` trae el año actual y los tres siguientes de los 18 países; corre solo cada semana y, con `--missing`, en cada despliegue.

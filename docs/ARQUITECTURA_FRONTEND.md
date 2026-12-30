@@ -87,6 +87,8 @@ global/      AppToast, AppConfirmDialog, useNotify, useConfirmDialog (se montan 
 
 `components/map/` trae `AppMap` (MapLibre), `MapPreview` (misma API, sin red) y `AppLocationPicker`.
 
+**Un componente solo pinta.** Recibe props, arma clases y emite. Si observa (`watch`), espera (`async`), usa temporizadores, el ciclo de vida o el DOM, eso va en un composable `use*` de su carpeta (`useMoneyInput`, `useClickGuard`, `useThemedChart`…); los del mapa van en `composables/map` (`useMapCanvas` crea y dibuja, `useMapCamera` sigue a la persona, `useLocationPicker` pone el pin) sobre `lib/map` (`mapMarkers`, `mapLayers`). El guardián lo revisa en todo `components/`.
+
 Un texto, ícono o color de estado vive en **un** archivo: `buttonPresets.js`, `icons.js`, `feedbackPresets.js`, `loanStatus.js`. Esos catálogos son los únicos `.js` en camelCase que admite `components/ui`.
 
 ## 3. Tokens: color, tipografía y forma
