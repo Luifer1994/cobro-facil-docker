@@ -149,15 +149,26 @@ Toda ruta fuera de `auth/` lleva `auth:api` y `permission:{permiso}`. El string 
 - Lo que es de una ruta (créditos, cobros, caja) lleva `route.active` y filtra por `app('active_route_id')`. Lo que es del negocio no.
 - Los clientes son del negocio, no de una ruta: la cédula no se repite en todo el negocio. Un cliente está en una ruta porque tiene un crédito en ella, y puede estar en varias. Antes de registrar se busca por cédula (`clients/find-by-document/{cedula}`, 404 si no existe).
 
+### Países
+
+- Cada negocio (`tenants`) tiene `country`, `currency` y `timezone`; sin país es Colombia. La tabla de los 18 países de Latinoamérica (moneda, indicativo, celular, documentos, zonas horarias) es `resources/countries.json` y se lee con `App\Support\Country`: `Country::current()` es el del negocio abierto.
+- **La misma tabla** está en `cobro-facil-app/src/lib/country/countries.json` y `cobro-facil-landing/src/lib/countries.json`. Si cambia una se copia a las otras dos (`tests/lib/country.test.js` de la app las compara).
+- La plata se guarda siempre en enteros de la unidad más pequeña que usa el país: pesos en Colombia, centavos donde se usan (`decimals: 2`; 550 = US$ 5.50). Las cuentas no cambian entre países; solo `Money::format`, los mínimos y los redondeos.
+- Los celulares se guardan sin indicativo. Para WhatsApp va `dial` + `mobile` (el 9 de Argentina) + el número.
+- `BusinessDate` corta los días con la zona horaria del negocio.
+- El país y la moneda solo cambian mientras el negocio no tenga clientes, cajas ni gastos (`UpdateTenantService`).
+- Una app de antes de los países no entra a un negocio de otro país: `LoginService` responde 426 si no llega `supports_countries`.
+
 ### Festivos
 
-- Vienen de la API pública Nager.Date (`App\Support\NagerHolidayClient`) y se guardan en la tabla central `holidays`. `php artisan holidays:sync [años…]` trae el año actual y los tres siguientes (los que mira un crédito); el scheduler lo corre cada domingo, así que en producción tiene que correr `schedule:run` (cron) o `schedule:work`.
+- Vienen de la API pública Nager.Date (`App\Support\NagerHolidayClient`) y se guardan por país en la tabla central `holidays`. Lo que esa API trae mal o incompleto en Bolivia, Brasil, Costa Rica, Ecuador, Guatemala, Honduras, Uruguay y Venezuela lo corrige `App\Support\HolidayFixes`. `php artisan holidays:sync [años…] [--country=PE] [--missing]` trae el año actual y los tres siguientes de los 18 países; corre solo cada semana y, con `--missing`, en cada despliegue.
 - `GET holidays/{año}` devuelve `[{ date, name }]`. Si el año no está guardado lo trae en ese momento.
+- `GET /api/public/holidays/{país}/{año}` es público (sin sesión, con tope por IP y caché de un día): lo usa la calculadora de la página.
 
 ### Créditos
 
 - El plan de cuotas se calcula en `App\Support\LoanCalculator` y tiene que dar lo mismo que `src/lib/loan` de la app: `schedule()` arma las cuotas (días sin cobro, festivos y redondeo) y `status()` dice cuánto se debe hoy y si va al día, atrasado o en mora. `tests/Unit/LoanCalculatorTest.php` compara contra `tests/Fixtures/loan_schedules.json`, que sale del JS. Si cambias uno de los dos, regenera el fixture con `lib/loan` y corre el test.
-- El "hoy" del negocio es `App\Support\BusinessDate::today()` (America/Bogota); el servidor corre en UTC. Montos para mensajes: `App\Support\Money::format()`.
+- El "hoy" del negocio es `App\Support\BusinessDate::today()` (la zona horaria del negocio); el servidor corre en UTC. Montos para mensajes: `App\Support\Money::format()`.
 - Un cliente tiene como mucho un crédito abierto (por aprobar o activo) por ruta. Para prestarle más se renueva: el nuevo monto tiene que ser mayor que el saldo, se le entrega la diferencia y el anterior queda `renewed`.
 - `PrepareLoanService` valida todo antes de crear, renovar o aprobar: cliente sin bloquear, ruta activa, frecuencia habilitada, interés permitido (si quien presta no lo puede cambiar, va uno de la configuración), medios de entrega activos, tope por préstamo y tope en la calle de la ruta.
 - Si el monto pasa el `loan_limit` de quien presta y no tiene `loans-approve`, el crédito queda `pending` y en una renovación el anterior sigue activo. Al aprobar, el plan se recalcula desde ese día y recién ahí se cierra el anterior. Rechazar guarda el motivo; no se borra nada.
